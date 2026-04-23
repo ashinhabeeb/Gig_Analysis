@@ -1,0 +1,195 @@
+{% include 'header.html' %}
+
+<div class="page-header mb-4">
+    <div>
+        <h1>Executive Dashboard</h1>
+        <p class="text-muted mt-1" style="font-size:13px">Ashin Habeeb (B01801269) — Web DSS with Camunda DMN-style decision logic</p>
+    </div>
+    <span class="page-badge">DMN Risk Engine</span>
+</div>
+
+<!-- KPI row -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card text-center" style="border-top:4px solid {{ 'var(--danger)' if data.risk=='High' else ('var(--warning)' if data.risk=='Medium' else 'var(--success)') }}">
+            <div class="stat-label">System Risk Rating</div>
+            <div class="risk-badge-large risk-{{ data.risk }} mt-2">{{ data.risk }}</div>
+            <div class="stat-sub mt-2">Score: {{ data.score }} / 100</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="stat-label">Mean Trip Earnings</div>
+            <div class="stat-value">${{ "%.2f"|format(data.income.avg) }}</div>
+            <div class="stat-sub">Median: ${{ "%.2f"|format(data.income.median) }} | CoV: {{ data.income.cv }}%</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="stat-label">Avg Trip Duration</div>
+            <div class="stat-value">{{ "%.1f"|format(data.workload.avg_duration) }}<small style="font-size:14px"> min</small></div>
+            <div class="stat-sub">{{ data.workload.total_sessions }} sessions reconstructed</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="stat-label">Workforce Mood</div>
+            <div class="stat-value" style="font-size:22px">{{ data.sentiment.mood }}</div>
+            <div class="stat-sub">Pos:{{ data.sentiment.Positive }} | Neg:{{ data.sentiment.Negative }} | Neu:{{ data.sentiment.Neutral }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- DMN Rule Table -->
+    <div class="col-md-8">
+        <div class="card h-100">
+            <h3 style="font-size:16px;margin-bottom:16px">⚖ Camunda DMN Decision Table</h3>
+            <table class="dmn-table">
+                <thead>
+                    <tr>
+                        <th>Rule ID</th>
+                        <th>Decision Rule</th>
+                        <th>Metric</th>
+                        <th>Threshold</th>
+                        <th>Actual Value</th>
+                        <th>Status</th>
+                        <th>Points</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in data.rules %}
+                    <tr class="{{ 'triggered' if r.triggered else 'passed' }}">
+                        <td><strong>{{ r.icon }} {{ r.id }}</strong></td>
+                        <td>{{ r.label }}</td>
+                        <td style="font-size:11px;color:#64748b">{{ r.metric }}</td>
+                        <td><code style="font-size:11px;background:#f1f5f9;padding:2px 6px;border-radius:4px">{{ r.threshold }}</code></td>
+                        <td style="font-size:12px"><strong>{{ r.actual }}</strong></td>
+                        <td>
+                            {% if r.triggered %}
+                            <span class="badge badge-danger">TRIGGERED</span>
+                            {% else %}
+                            <span class="badge badge-success">PASSED</span>
+                            {% endif %}
+                        </td>
+                        <td><strong style="color:{{ 'var(--danger)' if r.triggered else 'var(--success)' }}">{{ '+' + r.points|string if r.triggered else '0' }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                    <tr style="background:#f8fafc;font-weight:700">
+                        <td colspan="6" style="text-align:right;padding-right:16px">TOTAL RISK SCORE</td>
+                        <td style="color:{{ 'var(--danger)' if data.risk=='High' else ('var(--warning)' if data.risk=='Medium' else 'var(--success)') }};font-size:18px">{{ data.score }}/100</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="mt-3" style="font-size:11px;color:#94a3b8">
+                Scoring bands: &nbsp;
+                <span class="badge badge-danger">≥70 = HIGH</span> &nbsp;
+                <span class="badge badge-warning">≥40 = MEDIUM</span> &nbsp;
+                <span class="badge badge-success">&lt;40 = LOW</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Risk gauge -->
+    <div class="col-md-4">
+        <div class="card h-100 text-center">
+            <h3 style="font-size:16px;margin-bottom:8px">Risk Score Gauge</h3>
+            <canvas id="gaugeChart" height="180"></canvas>
+            <div class="risk-badge-large risk-{{ data.risk }} mt-1">{{ data.risk }}</div>
+            <div class="mt-3">
+                <div class="progress" style="height:10px">
+                    <div class="progress-bar" style="width:{{ data.score }}%;background:{{ '#ef4444' if data.risk=='High' else ('#f59e0b' if data.risk=='Medium' else '#10b981') }}"></div>
+                </div>
+                <div class="d-flex justify-content-between mt-1" style="font-size:10px;color:#94a3b8">
+                    <span>0</span><span>40</span><span>70</span><span>100</span>
+                </div>
+            </div>
+            {% if data.reasons %}
+            <div class="mt-3 text-start" style="font-size:12px">
+                <strong>Active risk triggers:</strong>
+                <ul class="mt-1 mb-0" style="color:var(--danger);padding-left:16px">
+                    {% for r in data.reasons %}<li>{{ r }}</li>{% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Charts row -->
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card">
+            <h3 style="font-size:15px;margin-bottom:12px">Sentiment Distribution</h3>
+            <canvas id="sentChart" height="220"></canvas>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <h3 style="font-size:15px;margin-bottom:12px">Income: Daily + Rolling Avg</h3>
+            <canvas id="incChart" height="220"></canvas>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <h3 style="font-size:15px;margin-bottom:12px">Peak Activity Hours</h3>
+            <canvas id="peakChart" height="220"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const riskScore = {{ data.score }};
+    const riskColor = '{{ "#ef4444" if data.risk=="High" else ("#f59e0b" if data.risk=="Medium" else "#10b981") }}';
+
+    // Gauge
+    new Chart(document.getElementById('gaugeChart'), {
+        type: 'doughnut',
+        data: { datasets: [{ data: [riskScore, 100 - riskScore], backgroundColor: [riskColor, '#e2e8f0'], borderWidth: 0 }] },
+        options: { responsive: true, cutout: '75%', rotation: -90, circumference: 180,
+            plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+    });
+
+    // Sentiment doughnut
+    new Chart(document.getElementById('sentChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Positive', 'Negative', 'Neutral'],
+            datasets: [{ data: [{{ data.sentiment.Positive }}, {{ data.sentiment.Negative }}, {{ data.sentiment.Neutral }}],
+                backgroundColor: ['#10b981', '#ef4444', '#f59e0b'], borderWidth: 0, hoverOffset: 10 }]
+        },
+        options: { responsive: true, cutout: '60%',
+            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 10, font: { size: 11 } } } } }
+    });
+
+    // Income time-series
+    const incLabels = {{ data.income.ts_labels | tojson }};
+    const incDaily  = {{ data.income.ts_daily  | tojson }};
+    const incRoll   = {{ data.income.ts_rolling | tojson }};
+    new Chart(document.getElementById('incChart'), {
+        type: 'line',
+        data: { labels: incLabels, datasets: [
+            { label: 'Daily', data: incDaily, borderColor: 'rgba(59,130,246,.4)', backgroundColor: 'rgba(59,130,246,.08)', fill: true, tension: .2, pointRadius: 0 },
+            { label: '7-Day Avg', data: incRoll, borderColor: '#10b981', borderWidth: 2, fill: false, tension: .4, pointRadius: 0 }
+        ]},
+        options: { responsive: true,
+            plugins: { legend: { labels: { usePointStyle: true, font: { size: 10 } } } },
+            scales: { x: { ticks: { maxTicksLimit: 6 }, grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#e2e8f0' } } } }
+    });
+
+    // Peak hours bar
+    const peak = {{ data.workload.peak_hours | tojson }};
+    new Chart(document.getElementById('peakChart'), {
+        type: 'bar',
+        data: { labels: Object.keys(peak).map(h => h + ':00'), datasets: [{
+            data: Object.values(peak), backgroundColor: 'rgba(99,102,241,.75)', borderRadius: 4
+        }]},
+        options: { responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { ticks: { maxTicksLimit: 12 }, grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#e2e8f0' } } } }
+    });
+});
+</script>
+
+{% include 'footer.html' %}

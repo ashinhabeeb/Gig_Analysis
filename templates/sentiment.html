@@ -1,0 +1,206 @@
+{% include 'header.html' %}
+
+<div class="page-header mb-4">
+    <div>
+        <h1>Sentiment Analysis</h1>
+        <p class="text-muted mt-1" style="font-size:13px">Raman HariharaSubramaniyan (B01818310) — NLP: tokenisation, lemmatisation, TF-IDF &amp; topic modelling</p>
+    </div>
+    <span class="page-badge">Keyword NLP + Negation</span>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="stat-label">Workforce Mood</div>
+            <div class="stat-value" style="font-size:22px">{{ data.mood }}</div>
+            <div class="stat-sub">Overall sentiment</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="stat-label">Positive</div>
+            <div class="stat-value" style="color:var(--success)">{{ data.Positive }}</div>
+            <div class="stat-sub">{{ "%.1f"|format(data.Positive / data.total * 100 if data.total else 0) }}% of total</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="stat-label">Negative</div>
+            <div class="stat-value" style="color:var(--danger)">{{ data.Negative }}</div>
+            <div class="stat-sub">{{ "%.1f"|format(data.Negative / data.total * 100 if data.total else 0) }}% of total</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="stat-label">Neutral</div>
+            <div class="stat-value" style="color:var(--warning)">{{ data.Neutral }}</div>
+            <div class="stat-sub">{{ "%.1f"|format(data.Neutral / data.total * 100 if data.total else 0) }}% of total</div>
+        </div>
+    </div>
+</div>
+
+<div class="tab-bar">
+    <button class="tab-btn active" data-tab="split">🍩 Sentiment Split</button>
+    <button class="tab-btn" data-tab="topics">📚 Topic Modelling</button>
+    <button class="tab-btn" data-tab="tfidf">🔑 TF-IDF Keywords</button>
+    <button class="tab-btn" data-tab="logs">📋 Feedback Logs</button>
+    <button class="tab-btn" data-tab="method">⚗ Methodology</button>
+</div>
+
+<div id="tab-split" class="tab-panel active">
+    <div class="row g-4">
+        <div class="col-md-5">
+            <div class="card">
+                <h3 style="font-size:16px;margin-bottom:16px">Sentiment Distribution</h3>
+                <canvas id="sentPie" height="260"></canvas>
+            </div>
+        </div>
+        <div class="col-md-7">
+            <div class="card">
+                <h3 style="font-size:16px;margin-bottom:16px">Sentiment Breakdown Bar</h3>
+                <canvas id="sentBar" height="260"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="tab-topics" class="tab-panel">
+    <div class="card">
+        <h3 style="font-size:16px;margin-bottom:8px">Theme / Topic Detection</h3>
+        <p style="font-size:12px;color:#64748b;margin-bottom:16px">Frequency-based topic modelling: counts feedback items referencing each major gig-work theme.</p>
+        <canvas id="topicChart" height="280"></canvas>
+    </div>
+</div>
+
+<div id="tab-tfidf" class="tab-panel">
+    <div class="card">
+        <h3 style="font-size:16px;margin-bottom:8px">Top TF-IDF Keywords</h3>
+        <p style="font-size:12px;color:#64748b;margin-bottom:16px">Terms with highest TF-IDF scores after tokenisation, stop-word removal, and lemmatisation.</p>
+        <canvas id="tfidfChart" height="280"></canvas>
+        <div class="keyword-cloud mt-4">
+            {% for kw in data.top_keywords[:15] %}
+            <span class="keyword-pill" title="TF-IDF: {{ kw.score }}">{{ kw.word }}</span>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div id="tab-logs" class="tab-panel">
+    <div class="card">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 style="font-size:16px;margin:0">Worker Feedback Logs</h3>
+        </div>
+        <div class="d-flex gap-2 mb-3">
+            <button class="btn btn-sm btn-outline-secondary" onclick="filterLogs('all')">All</button>
+            <button class="btn btn-sm btn-success" onclick="filterLogs('Positive')">Positive</button>
+            <button class="btn btn-sm btn-danger" onclick="filterLogs('Negative')">Negative</button>
+            <button class="btn btn-sm btn-secondary" onclick="filterLogs('Neutral')">Neutral</button>
+        </div>
+        <div class="scroll-box" id="logContainer">
+            {% for log in data.logs %}
+            <div class="feedback-item" data-label="{{ log.score }}">
+                <p class="feedback-text mb-0">{{ log.text }}</p>
+                <div class="feedback-badge">
+                    <span class="badge {{ 'badge-success' if log.score=='Positive' else ('badge-danger' if log.score=='Negative' else 'badge-neutral') }}">{{ log.score }}</span>
+                    <div style="font-size:10px;color:#94a3b8;margin-top:3px;text-align:center">{{ log.conf }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div id="tab-method" class="tab-panel">
+    <div class="card">
+        <h3 style="font-size:16px;margin-bottom:16px">NLP Pipeline — Methodology</h3>
+        <div class="row g-3" style="font-size:13px">
+            {% for step, desc in [
+                ("Step 1: Text Cleaning", "URLs, special characters, and HTML tags removed using regex. Text normalised to lowercase."),
+                ("Step 2: Tokenisation", "Text split into individual word tokens. Short tokens (<3 chars) discarded."),
+                ("Step 3: Stop-word Removal", "Common function words removed using 80-word stop list. Negators (not, never, no) preserved for accuracy."),
+                ("Step 4: Lemmatisation", "Rule-based suffix stripping (ing, tion, ness, ed, er…) reduces words to base form without requiring a corpus."),
+                ("Step 5: TF-IDF Scoring", "Term Frequency × Inverse Document Frequency computed across all feedback. Highlights distinctive, not just frequent, terms."),
+                ("Step 6: Classification + Negation", "Lexicon scoring (20 pos / 22 neg terms). Bigram negation detection flips polarity — 'not great' → Negative.")
+            ] %}
+            <div class="col-md-6">
+                <div class="p-3 rounded-3" style="background:#f8fafc;border:1px solid var(--border)">
+                    <strong>{{ step }}</strong>
+                    <p class="mb-0 mt-1 text-muted">{{ desc }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Doughnut
+    new Chart(document.getElementById('sentPie'), {
+        type: 'doughnut',
+        data: { labels: ['Positive', 'Negative', 'Neutral'],
+            datasets: [{ data: [{{ data.Positive }}, {{ data.Negative }}, {{ data.Neutral }}],
+                backgroundColor: ['#10b981', '#ef4444', '#f59e0b'], borderWidth: 0, hoverOffset: 14 }]
+        },
+        options: { responsive: true, cutout: '65%',
+            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 16 } } } }
+    });
+
+    // Bar
+    new Chart(document.getElementById('sentBar'), {
+        type: 'bar',
+        data: { labels: ['Positive', 'Negative', 'Neutral'],
+            datasets: [{ data: [{{ data.Positive }}, {{ data.Negative }}, {{ data.Neutral }}],
+                backgroundColor: ['#10b981', '#ef4444', '#f59e0b'], borderRadius: 8, barThickness: 60 }]
+        },
+        options: { responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#e2e8f0' } } } }
+    });
+
+    // Topic
+    new Chart(document.getElementById('topicChart'), {
+        type: 'bar',
+        data: { labels: {{ data.theme_labels | tojson }},
+            datasets: [{ label: 'Mentions', data: {{ data.theme_counts | tojson }},
+                backgroundColor: ['#6366f1','#3b82f6','#f59e0b','#ef4444','#10b981'], borderRadius: 8 }]
+        },
+        options: { indexAxis: 'y', responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, grid: { color: '#e2e8f0' } }, y: { grid: { display: false } } } }
+    });
+
+    // TF-IDF
+    const kwData   = {{ data.top_keywords | tojson }};
+    const kwLabels = kwData.slice(0, 12).map(k => k.word);
+    const kwScores = kwData.slice(0, 12).map(k => k.score);
+    new Chart(document.getElementById('tfidfChart'), {
+        type: 'bar',
+        data: { labels: kwLabels,
+            datasets: [{ label: 'TF-IDF Score', data: kwScores,
+                backgroundColor: 'rgba(99,102,241,.75)', borderRadius: 6 }]
+        },
+        options: { responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#e2e8f0' } } } }
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + this.dataset.tab).classList.add('active');
+            this.classList.add('active');
+        });
+    });
+});
+
+function filterLogs(label) {
+    document.querySelectorAll('#logContainer .feedback-item').forEach(el => {
+        el.style.display = (label === 'all' || el.dataset.label === label) ? '' : 'none';
+    });
+}
+</script>
+
+{% include 'footer.html' %}

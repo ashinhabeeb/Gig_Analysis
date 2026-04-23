@@ -1,0 +1,197 @@
+{% include 'header.html' %}
+
+<div class="page-header mb-4">
+    <div>
+        <h1>Workload Analysis</h1>
+        <p class="text-muted mt-1" style="font-size:13px">Amrutha Valiya Veetil (B01818550) — Session reconstruction, working hours &amp; peak intensity</p>
+    </div>
+    <span class="page-badge">NYC TLC Activity Logs</span>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="stat-label">Avg Duration</div>
+            <div class="stat-value" style="font-size:20px">{{ "%.1f"|format(data.avg_duration) }}<small style="font-size:12px"> min</small></div>
+            <div class="stat-sub">Per trip</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="stat-label">Sessions</div>
+            <div class="stat-value" style="font-size:20px">{{ data.total_sessions }}</div>
+            <div class="stat-sub">Reconstructed</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="stat-label">Avg Session</div>
+            <div class="stat-value" style="font-size:20px">{{ "%.1f"|format(data.avg_session_hours) }}<small style="font-size:12px"> hr</small></div>
+            <div class="stat-sub">Working hours</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="stat-label">Avg Weekly Hrs</div>
+            <div class="stat-value" style="font-size:20px">{{ "%.1f"|format(data.avg_weekly_hours) }}<small style="font-size:12px"> hr</small></div>
+            <div class="stat-sub">Per week</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="stat-label" data-tip="Shifts exceeding 8 hours">Long Days</div>
+            <div class="stat-value" style="font-size:20px;color:{{ 'var(--danger)' if data.long_days_count > 5 else 'var(--warning)' }}">{{ data.long_days_count }}</div>
+            <div class="stat-sub">&gt;{{ data.long_day_threshold|int }}h threshold</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="stat-label">Total Trips</div>
+            <div class="stat-value" style="font-size:20px">{{ data.total_trips }}</div>
+            <div class="stat-sub">Records analysed</div>
+        </div>
+    </div>
+</div>
+
+<div class="tab-bar">
+    <button class="tab-btn active" data-tab="peak">🕐 Peak Hours</button>
+    <button class="tab-btn" data-tab="heat">🔥 Heatmap</button>
+    <button class="tab-btn" data-tab="daily">📅 Daily Hours</button>
+    <button class="tab-btn" data-tab="dow">📆 Day of Week</button>
+</div>
+
+<div id="tab-peak" class="tab-panel active">
+    <div class="card">
+        <h3 style="font-size:16px;margin-bottom:16px">Peak Activity Hour Distribution (0–23h)</h3>
+        <canvas id="peakChart" height="300"></canvas>
+    </div>
+</div>
+
+<div id="tab-heat" class="tab-panel">
+    <div class="card">
+        <h3 style="font-size:16px;margin-bottom:8px">Workload Heatmap — Hour × Day of Week</h3>
+        <p style="font-size:12px;color:#64748b;margin-bottom:16px">Darker = more trips. Reveals algorithmic demand patterns forcing specific working windows.</p>
+        <canvas id="heatmapCanvas" style="width:100%;height:220px;display:block"></canvas>
+    </div>
+</div>
+
+<div id="tab-daily" class="tab-panel">
+    <div class="card">
+        <h3 style="font-size:16px;margin-bottom:16px">Daily Hours Worked (Session-Reconstructed) — Red bars exceed 8h threshold</h3>
+        <canvas id="dailyChart" height="300"></canvas>
+    </div>
+</div>
+
+<div id="tab-dow" class="tab-panel">
+    <div class="card">
+        <h3 style="font-size:16px;margin-bottom:16px">Trip Volume by Day of Week</h3>
+        <canvas id="dowChart" height="280"></canvas>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const peakData     = {{ data.peak_hours | tojson }};
+    const dowData      = {{ data.dow_counts | tojson }};
+    const heatmapRaw   = {{ data.heatmap_data | tojson }};
+    const dailyLabels  = {{ data.daily_hours_labels | tojson }};
+    const dailyValues  = {{ data.daily_hours_values | tojson }};
+    const threshold    = {{ data.long_day_threshold }};
+
+    // Peak hours
+    new Chart(document.getElementById('peakChart'), {
+        type: 'line',
+        data: { labels: Object.keys(peakData).map(h => h + ':00'),
+            datasets: [{ label: 'Pickup Count', data: Object.values(peakData),
+                borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,.12)',
+                fill: true, tension: .4, pointRadius: 5,
+                pointBackgroundColor: '#fff', pointBorderColor: '#3b82f6', pointBorderWidth: 2 }]
+        },
+        options: { responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#e2e8f0' } } } }
+    });
+
+    // Heatmap (canvas 2D)
+    (function () {
+        const canvas = document.getElementById('heatmapCanvas');
+        canvas.width  = canvas.offsetWidth || 900;
+        canvas.height = 220;
+        const ctx   = canvas.getContext('2d');
+        const days  = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+        const cellW = Math.floor((canvas.width - 44) / 24);
+        const cellH = 26;
+        const offX  = 44, offY = 28;
+
+        let maxVal = 1;
+        for (let d = 0; d < 7; d++) for (let h = 0; h < 24; h++) {
+            const v = heatmapRaw[d + '_' + h] || 0;
+            if (v > maxVal) maxVal = v;
+        }
+        ctx.font = '11px Inter,sans-serif';
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'center';
+        for (let h = 0; h < 24; h++) ctx.fillText(h, offX + h * cellW + cellW / 2, 16);
+        ctx.textAlign = 'right';
+        for (let d = 0; d < 7; d++) ctx.fillText(days[d], offX - 4, offY + d * cellH + cellH / 2 + 4);
+
+        for (let d = 0; d < 7; d++) for (let h = 0; h < 24; h++) {
+            const v = heatmapRaw[d + '_' + h] || 0;
+            const t = v / maxVal;
+            const r = Math.round(59  + (239 - 59)  * t);
+            const g = Math.round(130 + (68  - 130) * t);
+            const b = Math.round(246 + (68  - 246) * t);
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            ctx.fillRect(offX + h * cellW, offY + d * cellH, cellW - 2, cellH - 2);
+            if (v > 0) {
+                ctx.fillStyle = t > 0.55 ? '#fff' : '#334155';
+                ctx.font = '9px Inter,sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(v, offX + h * cellW + cellW / 2, offY + d * cellH + cellH / 2 + 3);
+            }
+        }
+    })();
+
+    // Daily hours
+    new Chart(document.getElementById('dailyChart'), {
+        type: 'bar',
+        data: { labels: dailyLabels,
+            datasets: [{ label: 'Hours Worked', data: dailyValues,
+                backgroundColor: dailyValues.map(v => v > threshold ? '#ef4444' : 'rgba(59,130,246,.7)'),
+                borderRadius: 4 }]
+        },
+        options: { responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { ticks: { maxTicksLimit: 12 }, grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#e2e8f0' } } } }
+    });
+
+    // DOW
+    new Chart(document.getElementById('dowChart'), {
+        type: 'bar',
+        data: { labels: Object.keys(dowData),
+            datasets: [{ data: Object.values(dowData),
+                backgroundColor: ['#6366f1','#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899'],
+                borderRadius: 8, barThickness: 40 }]
+        },
+        options: { responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#e2e8f0' } } } }
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + this.dataset.tab).classList.add('active');
+            this.classList.add('active');
+            // Re-draw heatmap when its tab becomes visible
+            if (this.dataset.tab === 'heat') {
+                const e = new Event('resize'); window.dispatchEvent(e);
+            }
+        });
+    });
+});
+</script>
+
+{% include 'footer.html' %}

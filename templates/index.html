@@ -1,0 +1,79 @@
+{% include 'header.html' %}
+
+<div class="page-header mb-4">
+    <div>
+        <h1>Intelligent Workforce Analysis</h1>
+        <p class="text-muted mt-1" style="font-size:14px;">Decision-level insights on algorithmic management in the gig economy — NYC TLC Dataset + Sentiment140</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <a href="/dashboard" class="text-decoration-none">
+            <div class="card p-4 h-100" style="border-left:4px solid var(--accent)">
+                <div class="d-flex align-items-center mb-3">
+                    <div style="background:rgba(59,130,246,.1);padding:12px;border-radius:10px;font-size:22px">📊</div>
+                    <div class="ms-3">
+                        <h3 class="mb-0" style="font-size:18px">Executive Dashboard</h3>
+                        <div class="stat-sub">Ashin Habeeb — Web System & DMN</div>
+                    </div>
+                </div>
+                <p class="text-muted mb-0" style="font-size:13px">Complete risk assessment using Camunda DMN-style rule engine. Aggregates income, workload and sentiment into a single risk score with transparent decision logic.</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-6">
+        <a href="/income" class="text-decoration-none">
+            <div class="card p-4 h-100" style="border-left:4px solid var(--success)">
+                <div class="d-flex align-items-center mb-3">
+                    <div style="background:rgba(16,185,129,.1);padding:12px;border-radius:10px;font-size:22px">💰</div>
+                    <div class="ms-3">
+                        <h3 class="mb-0" style="font-size:18px">Income Analytics</h3>
+                        <div class="stat-sub">Ayush Suresh — Earnings Stability</div>
+                    </div>
+                </div>
+                <p class="text-muted mb-0" style="font-size:13px">Time-series volatility analysis with 7-day rolling average, Coefficient of Variation, income risk period detection, and full percentile breakdown.</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-6">
+        <a href="/workload" class="text-decoration-none">
+            <div class="card p-4 h-100" style="border-left:4px solid var(--warning)">
+                <div class="d-flex align-items-center mb-3">
+                    <div style="background:rgba(245,158,11,.1);padding:12px;border-radius:10px;font-size:22px">⏱</div>
+                    <div class="ms-3">
+                        <h3 class="mb-0" style="font-size:18px">Workload Analysis</h3>
+                        <div class="stat-sub">Amrutha Valiya Veetil — Working Time</div>
+                    </div>
+                </div>
+                <p class="text-muted mb-0" style="font-size:13px">Session reconstruction from trip data. Daily/weekly hours worked, peak hour heatmap, long working day detection, and task density analysis.</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-6">
+        <a href="/sentiment" class="text-decoration-none">
+            <div class="card p-4 h-100" style="border-left:4px solid var(--danger)">
+                <div class="d-flex align-items-center mb-3">
+                    <div style="background:rgba(239,68,68,.1);padding:12px;border-radius:10px;font-size:22px">🧠</div>
+                    <div class="ms-3">
+                        <h3 class="mb-0" style="font-size:18px">Sentiment Analysis</h3>
+                        <div class="stat-sub">Raman HariharaSubramaniyan — NLP</div>
+                    </div>
+                </div>
+                <p class="text-muted mb-0" style="font-size:13px">Full NLP pipeline: tokenisation, lemmatisation, stop-word removal, TF-IDF keyword extraction, topic modelling, and negation-aware sentiment scoring.</p>
+            </div>
+        </a>
+    </div>
+</div>
+
+<div class="card mt-2">
+    <h4 style="font-size:15px" class="mb-3">System Architecture</h4>
+    <div class="row g-3" style="font-size:13px">
+        <div class="col-md-3"><strong>Backend:</strong> Python Flask 3.x + REST API</div>
+        <div class="col-md-3"><strong>Analysis:</strong> Pandas + NumPy (stdlib NLP)</div>
+        <div class="col-md-3"><strong>Decision Layer:</strong> DMN Rule Engine</div>
+        <div class="col-md-3"><strong>Frontend:</strong> Chart.js 4.4 + Bootstrap 5</div>
+    </div>
+</div>
+
+{% include 'footer.html' %}
